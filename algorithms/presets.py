@@ -1,4 +1,4 @@
-"""Experiment settings from section 4.1 of Zukhri and Paputungan (2013)."""
+"""Defaults for the paper's three methods and the separate ACO-GA experiment."""
 
 from dataclasses import dataclass
 
@@ -28,3 +28,10 @@ def paper_parameters(method, city_count):
     if city_count == 25:
         return Parameters(crossover=0.90, mutation=0.10, retention=0.9, quantity=100)
     return Parameters(crossover=0.70, quantity=100)
+
+
+def algorithm_parameters(method, city_count):
+    if method == "ACO-GA":
+        # Both probabilities apply per offspring, not per bit.
+        return Parameters(crossover=0.90, mutation=0.20, retention=0.5, quantity=1)
+    return paper_parameters(method, city_count)

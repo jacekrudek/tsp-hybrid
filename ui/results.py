@@ -50,12 +50,16 @@ def show_cities(cities, metric):
 def show_comparison(dataset, summary):
     rows = []
     for method, (best, average) in summary.items():
+        if method not in REFERENCE[dataset]:
+            continue
         reference_best, reference_mean = REFERENCE[dataset][method]
         rows.append([method, best, reference_best, average, reference_mean])
 
     st.write(f"**{dataset}** · Table 2, Zukhri and Paputungan (2013)")
     table = pd.DataFrame(rows, columns=["Algorithm", "Best", "Paper best", "Mean", "Paper mean"])
     st.dataframe(table, hide_index=True)
+    if "ACO-GA" in summary:
+        st.caption("The paper did not evaluate ACO-GA. Its hybrid is GACO.")
     st.caption(
         "The paper used 10 runs. It reports decimal lengths without specifying its distance "
         "rounding or random seeds. Treat these figures as reference values."
@@ -65,7 +69,7 @@ def show_comparison(dataset, summary):
 def show_results(experiment, cities, results):
     summary = _show_summary(results)
     labels = ["Progress", "Best tours", "City data"]
-    compare = experiment.dataset in REFERENCE
+    compare = results.keys() & REFERENCE.get(experiment.dataset, {}).keys()
     if compare:
         labels.append("Paper comparison")
     tabs = st.tabs(labels)

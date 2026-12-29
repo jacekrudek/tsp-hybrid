@@ -1,7 +1,7 @@
 # Travelling salesman comparison
 
-Run ant colony optimization (ACO), a genetic algorithm (GA), or their hybrid
-(GACO) on the same set of cities. The local Streamlit app shows completed
+Compare ant colony optimization (ACO), a genetic algorithm (GA) and two
+hybrids on the same set of cities. The local Streamlit app shows completed
 results and iteration charts. The original `aco/` template at the project root
 can be removed. The app uses its own implementation in `algorithms/aco/`.
 
@@ -28,17 +28,37 @@ automatically. Press Ctrl+C in the terminal to stop the app.
 
 Start with [app.py](app.py) for the UI or [solver.py](solver.py) for the shared
 iteration loop. Each algorithm builds a population of closed tours with
-`tours()` and prepares the next iteration with `update()`.
+`tours()`. ACO-GA then runs `refine()` before the solver records statistics.
+The solver calls `update()` on the selected tours before the next iteration.
 
 | Algorithm | State and behavior | Related operations |
 |---|---|---|
 | GA | [Population and chromosome decoding](algorithms/ga/algorithm.py) | [Selection, crossover, mutation and evolution](algorithms/ga/evolution.py) |
 | ACO | [Colony, weights and pheromones](algorithms/aco/algorithm.py) | [City selection and tour construction](algorithms/aco/tour.py) |
-| GACO | [Joint colony and population updates](algorithms/gaco/algorithm.py) | [Chromosome-guided city selection and tours](algorithms/gaco/tour.py) |
+| GACO · GA guides ants | [Joint colony and population updates](algorithms/gaco/algorithm.py) | [Chromosome-guided city selection and tours](algorithms/gaco/tour.py) |
+| ACO-GA · GA refines tours | [Ant tours, survivor selection and pheromones](algorithms/aco_ga/algorithm.py) | [Order crossover and inversion mutation](algorithms/aco_ga/evolution.py) |
 
-GACO reads bit groups using the GA decoder's counting rule. The first group
-chooses the starting city. Later groups restrict the candidates passed to
-the ACO sampler.
+**GACO** evolves binary instructions for the ants. The first group of bits
+chooses the starting city. Later groups restrict each ant's candidate cities.
+
+**ACO-GA** evolves complete tours. Its implementation in `algorithms/aco_ga/`
+is independent of the GA, ACO and GACO packages. Each iteration works as follows.
+
+1. N ants build N closed tours using the current pheromones and inverse squared
+   distances. The initial pheromone level is 0.1.
+2. The tours form the parent population. Each of N children uses two randomly
+   selected parents. The repeated start city is removed during breeding.
+3. Order crossover (90% per child) copies a segment from one parent and fills
+   the other positions in cyclic order from the second. Inversion mutation
+   (20% per child) reverses a random segment. The tour is then closed.
+4. The shortest N tours among parents and children survive. The charts and
+   best results use this population, including in the last iteration.
+5. Before the next iteration, pheromones retain 50% of their value. Each
+   survivor adds 1 / tour length to both directions of each edge. The next
+   ants build fresh tours using these updated pheromones.
+
+These are project defaults for ACO-GA. The paper evaluated GACO only among
+the two hybrids. Its special 25-city settings apply only to GACO.
 
 | Location | Responsibility |
 |---|---|
@@ -52,10 +72,12 @@ the ACO sampler.
 
 ## Compare results
 
-The initial experiment runs all three solvers on Ulysses 16. Change the graph,
+The initial experiment runs all four solvers on Ulysses 16. Change the graph,
 algorithm, population, iterations, runs or first seed and click **Run experiment**.
-Each solver evaluates the same number of tours per iteration. Run 1 uses the
-first seed, run 2 uses the next integer, and so on.
+Run 1 uses the first seed, run 2 uses the next integer, and so on.
+For population N, ACO-GA evaluates 2N tours per iteration. The other solvers
+evaluate N. For an equal number of tour evaluations, run ACO-GA separately
+with half as many iterations or compare the exported data at matching counts.
 
 - **Best tour length** shows the shortest closed tour across runs, the mean of
   the runs' final best lengths, and mean solver time per run.
@@ -63,12 +85,12 @@ first seed, run 2 uses the next integer, and so on.
   iteration, or the mean of that iteration's population. Choose a single run
   or the mean across runs. Click legend labels to isolate curves.
 - **Download iterations** saves every run and iteration, including the seed,
-  all three measures and settings. The run time is repeated on each row of
-  that run.
+  all three measures, method description and number of tours evaluated per
+  iteration. The run time is repeated on each row of that run.
 - **Best tours** lists city IDs in visit order, including the return to the
   start. **City data** lists the input coordinates.
-- **Paper comparison** places results for the two built-in graphs alongside
-  the values from Table 2 of the paper.
+- **Paper comparison** places GA, ACO and GACO results for the two built-in
+  graphs alongside Table 2 of the paper. ACO-GA has no published entry there.
 
 ## Load a graph
 
@@ -92,7 +114,7 @@ unrounded straight-line lengths. For geographic data, use `lat,lon` or
 
 ## Paper settings and assumptions
 
-The implementation follows sections 3 and 4 of Zukhri and Paputungan (2013),
+The GA, ACO and GACO implementations follow sections 3 and 4 of Zukhri and Paputungan (2013),
 [A Hybrid Optimization Algorithm Based on Genetic Algorithm and Ant Colony Optimization](https://doi.org/10.5121/ijaia.2013.4505).
 The paper used ten runs. The app selects these defaults by city count.
 
@@ -145,6 +167,6 @@ Random25 and Random35. Direct numerical replication is therefore uncertain.
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The tests cover all three solvers, CSV input, the Streamlit controls and the
+The tests cover all four solvers, CSV input, the Streamlit controls and the
 [published Ulysses 16 tour](https://www.fourmilab.ch/documents/travelling/tsplib/ulysses16.opt.tour)
 of length 6,859.

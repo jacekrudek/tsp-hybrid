@@ -4,7 +4,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from .config import COLORS, MEASURES
+from .config import COLORS, MEASURES, METHODS
 
 
 def iteration_table(results):
@@ -64,13 +64,27 @@ def show_chart(history, runs):
         st.caption("Click the legend to focus on one or more algorithms. Click again to clear the selection.")
 
 
-def show_progress(experiment, city_count, results):
-    history = iteration_table(results)
-    show_chart(history, experiment.runs)
+def export_table(history, experiment, city_count):
     export = history.assign(
         Dataset=experiment.dataset, Distance=experiment.metric,
         Cities=city_count, Population=experiment.population,
+        Method=history["Algorithm"].map(METHODS),
     )
+    export["Tours evaluated per iteration"] = experiment.population
+    export.loc[export["Algorithm"] == "ACO-GA", "Tours evaluated per iteration"] *= 2
+    return export
+
+
+def show_progress(experiment, city_count, results):
+    history = iteration_table(results)
+    if "ACO-GA" in results:
+        size = experiment.population
+        st.caption(
+            f"ACO-GA evaluates {size} ant tours and {size} offspring per iteration. "
+            f"Statistics use the best {size} tours. Other methods evaluate {size} tours."
+        )
+    show_chart(history, experiment.runs)
+    export = export_table(history, experiment, city_count)
     st.download_button(
         "Download iterations", export.to_csv(index=False), "iterations.csv",
         "text/csv", icon=":material/download:", on_click="ignore",

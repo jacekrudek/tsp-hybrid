@@ -6,40 +6,50 @@ from time import perf_counter
 
 from algorithms.aco.algorithm import AntColony, update_trails
 from algorithms.aco.tour import build_tour as ant_tour
+from algorithms.aco_ga.algorithm import RouteRefiningACO
 from algorithms.ga.algorithm import GeneticAlgorithm, decode
 from algorithms.ga.evolution import evolve
 from algorithms.gaco.algorithm import GeneticAntColony
 from algorithms.gaco.tour import build_tour as hybrid_tour, choose_next
 from algorithms.iteration import Iteration
-from algorithms.presets import PAPER_SIZES, Parameters, paper_parameters
+from algorithms.presets import PAPER_SIZES, Parameters, algorithm_parameters, paper_parameters
 from algorithms.result import Result
+from graph.distances import tour_length
 
 
 __all__ = [
-    "solve", "build_tour", "choose_next", "evolve", "update_trails",
+    "solve", "build_tour", "tour_length", "choose_next", "evolve", "update_trails",
     "PAPER_SIZES", "paper_parameters", "Parameters", "Iteration", "Result",
 ]
 
-ALGORITHMS = {"ACO": AntColony, "GA": GeneticAlgorithm, "GACO": GeneticAntColony}
+ALGORITHMS = {
+    "ACO": AntColony,
+    "GA": GeneticAlgorithm,
+    "GACO": GeneticAntColony,
+    "ACO-GA": RouteRefiningACO,
+}
 
 
-def tour_length(distances, route):
-    return fsum(distances[i][j] for i, j in zip(route, route[1:]))
+def evaluate_population(algorithm, distances):
+    routes = algorithm.tours()
+    lengths = [tour_length(distances, route) for route in routes]
+    if hasattr(algorithm, "refine"):
+        return algorithm.refine(routes, lengths)
+    return routes, lengths
 
 
 def solve(distances, method, population_size, iterations, seed):
-    """Run one algorithm with the same evaluation budget and statistics as the others."""
+    """Record each iteration after any refinement and before updating pheromones."""
     if population_size < 2 or iterations < 1:
         raise ValueError("Use at least two individuals and one iteration.")
     start = perf_counter()
-    params = paper_parameters(method, len(distances))
+    params = algorithm_parameters(method, len(distances))
     algorithm = ALGORITHMS[method](distances, population_size, params, Random(seed))
     best_length, best_route = inf, []
     history = []
 
     for iteration in range(iterations):
-        routes = algorithm.tours()
-        lengths = [tour_length(distances, route) for route in routes]
+        routes, lengths = evaluate_population(algorithm, distances)
         shortest = min(lengths)
         if shortest < best_length:
             best_length = shortest

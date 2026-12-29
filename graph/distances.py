@@ -8,6 +8,11 @@ GEO = "TSPLIB GEO"
 UNROUNDED = "GEO without rounding"
 
 
+def tour_length(distances, route):
+    """Sum the edges of an already closed tour."""
+    return math.fsum(distances[i][j] for i, j in zip(route, route[1:]))
+
+
 def radians(value, limit):
     """Convert signed TSPLIB degrees and minutes (DDD.MM) to radians."""
     degrees = int(value)

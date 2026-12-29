@@ -47,7 +47,7 @@ class SolverTests(unittest.TestCase):
     def test_tours_history_and_reproducibility(self):
         cities = read_cities((ROOT / "data/ulysses22.csv").read_bytes())
         distances = distance_matrix(cities, GEO)
-        for method in ("GA", "ACO", "GACO"):
+        for method in ("GA", "ACO", "GACO", "ACO-GA"):
             with self.subTest(method=method):
                 result = solve(distances, method, 8, 12, seed=7)
                 repeat = solve(distances, method, 8, 12, seed=7)

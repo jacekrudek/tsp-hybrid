@@ -63,7 +63,8 @@ def experiment_controls(dataset, metric, city_count):
     with st.sidebar:
         mode = st.selectbox(
             "Algorithm", ["Compare all", *METHODS],
-            format_func=lambda m: f"{METHODS[m]} ({m})" if m in METHODS else m,
+            format_func=lambda m: f"{m} · {METHODS[m]}" if m in METHODS else m,
+            help="GACO evolves how ants choose cities. ACO-GA evolves complete tours built by ants.",
         )
         population, iterations = _population_controls(city_count)
         runs, seed = _run_controls(dataset)
