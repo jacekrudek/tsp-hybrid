@@ -1,0 +1,77 @@
+"""Build, plot and export per-iteration results."""
+
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+from .config import COLORS, MEASURES
+
+
+def iteration_table(results):
+    rows = []
+    for method, trials in results.items():
+        for run, trial in enumerate(trials, 1):
+            for i, step in enumerate(trial.history, 1):
+                rows.append((method, run, trial.seed, i, *step, trial.seconds))
+    columns = ["Algorithm", "Run", "Seed", "Iteration", *MEASURES, "Run seconds"]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _series_colors(methods):
+    return alt.Color(
+        "Algorithm:N",
+        scale=alt.Scale(domain=methods, range=[COLORS[m] for m in methods]),
+        legend=alt.Legend(title=None, orient="top", symbolStrokeWidth=4, labelFontSize=13),
+    )
+
+
+def _chart(history, measure, methods):
+    selection = alt.selection_point(fields=["Algorithm"], bind="legend", toggle=True)
+    lines = alt.Chart(history).add_params(selection).transform_filter(selection).mark_line(
+        strokeWidth=2.5,
+        interpolate="step-after" if measure == MEASURES[0] else "linear",
+        point=True if history["Iteration"].max() == 1 else "transparent",
+    )
+    return lines.encode(
+        x=alt.X(
+            "Iteration:Q",
+            axis=alt.Axis(tickMinStep=1, grid=False, tickCount=10),
+            scale=alt.Scale(zero=False, nice=False),
+        ),
+        y=alt.Y(f"{measure}:Q", title="Tour length", scale=alt.Scale(zero=False)),
+        color=_series_colors(methods),
+        tooltip=["Algorithm", "Iteration", alt.Tooltip(measure, format=",.2f")],
+    ).properties(height=300)
+
+
+def show_chart(history, runs):
+    left, right = st.columns([3, 1])
+    measure = left.radio("Distance by iteration", MEASURES, horizontal=True)
+    if runs > 1:
+        selected = right.selectbox(
+            "Runs to display", range(runs + 1),
+            format_func=lambda r: f"Run {r}" if r else "Mean of all runs",
+        )
+        if selected:
+            history = history[history["Run"] == selected]
+        else:
+            grouped = history.groupby(["Algorithm", "Iteration"], as_index=False, sort=False)
+            history = grouped[MEASURES].mean()
+
+    methods = list(history["Algorithm"].unique())
+    st.altair_chart(_chart(history, measure, methods), width="stretch")
+    if len(methods) > 1:
+        st.caption("Click the legend to focus on one or more algorithms. Click again to clear the selection.")
+
+
+def show_progress(experiment, city_count, results):
+    history = iteration_table(results)
+    show_chart(history, experiment.runs)
+    export = history.assign(
+        Dataset=experiment.dataset, Distance=experiment.metric,
+        Cities=city_count, Population=experiment.population,
+    )
+    st.download_button(
+        "Download iterations", export.to_csv(index=False), "iterations.csv",
+        "text/csv", icon=":material/download:", on_click="ignore",
+    )
