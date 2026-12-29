@@ -25,23 +25,44 @@ def _series_colors(methods):
     )
 
 
+def _iteration_cursor(base, measure, methods, cursor):
+    # One row per iteration gives the entire vertical strip a shared tooltip.
+    values = base.transform_pivot("Algorithm", value=measure, groupby=["Iteration"])
+    return values.mark_rule(color="#778899", strokeWidth=1.5, clip=True).encode(
+        opacity=alt.condition(cursor, alt.value(1), alt.value(0)),
+        tooltip=[
+            alt.Tooltip("Iteration:Q", format="d"),
+            *[alt.Tooltip(f"{method}:Q", format=",.2f") for method in methods],
+        ],
+    ).add_params(cursor)
+
+
 def _chart(history, measure, methods):
     selection = alt.selection_point(fields=["Algorithm"], bind="legend", toggle=True)
-    lines = alt.Chart(history).add_params(selection).transform_filter(selection).mark_line(
-        strokeWidth=2.5,
-        interpolate="step-after" if measure == MEASURES[0] else "linear",
-        point=True if history["Iteration"].max() == 1 else "transparent",
+    zoom = alt.selection_interval(bind="scales", encodings=["x", "y"], clear="dblclick")
+    cursor = alt.selection_point(
+        fields=["Iteration"], nearest=True, on="pointerover", clear="pointerout", empty=False,
     )
-    return lines.encode(
+    base = alt.Chart(history).encode(
         x=alt.X(
             "Iteration:Q",
-            axis=alt.Axis(tickMinStep=1, grid=False, tickCount=10),
+            axis=alt.Axis(tickMinStep=1, grid=False, tickCount=10, domain=True),
             scale=alt.Scale(zero=False, nice=False),
         ),
+    )
+    series = base.transform_filter(selection).encode(
         y=alt.Y(f"{measure}:Q", title="Tour length", scale=alt.Scale(zero=False)),
         color=_series_colors(methods),
-        tooltip=["Algorithm", "Iteration", alt.Tooltip(measure, format=",.2f")],
-    ).properties(height=300)
+    )
+    lines = series.mark_line(
+        strokeWidth=2.5, clip=True,
+        interpolate="step-after" if measure == MEASURES[0] else "linear",
+    ).add_params(selection, zoom)
+    points = series.mark_circle(size=60, clip=True)
+    if history["Iteration"].max() > 1:
+        points = points.transform_filter(cursor)
+    rule = _iteration_cursor(base, measure, methods, cursor)
+    return (lines + points + rule).properties(height=400)
 
 
 def show_chart(history, runs):
@@ -60,6 +81,7 @@ def show_chart(history, runs):
 
     methods = list(history["Algorithm"].unique())
     st.altair_chart(_chart(history, measure, methods), width="stretch")
+    st.caption("Hover anywhere to read values. Scroll to zoom, drag to pan and double-click to reset.")
     if len(methods) > 1:
         st.caption("Click the legend to focus on one or more algorithms. Click again to clear the selection.")
 

@@ -83,7 +83,10 @@ with half as many iterations or compare the exported data at matching counts.
   the runs' final best lengths, and mean solver time per run.
 - **Progress** charts the best length so far, the shortest tour in each
   iteration, or the mean of that iteration's population. Choose a single run
-  or the mean across runs. Click legend labels to isolate curves.
+  or the mean across runs. Hover anywhere in the plot to see a vertical line
+  at the nearest iteration and the values for all algorithms in the experiment.
+  Scroll to zoom, drag to pan and double-click to reset the view. Click legend
+  labels to isolate curves.
 - **Download iterations** saves every run and iteration, including the seed,
   all three measures, method description and number of tours evaluated per
   iteration. The run time is repeated on each row of that run.

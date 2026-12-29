@@ -1,3 +1,4 @@
+import json
 import unittest
 from pathlib import Path
 
@@ -44,6 +45,22 @@ class InterfaceTests(unittest.TestCase):
         app.main.selectbox[0].select(2).run()
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state.report[1], results)
+
+    def test_chart_zoom_and_shared_iteration_tooltip(self):
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
+        app.radio[0].set_value("Iteration best").run()
+        chart = json.loads(app.get("arrow_vega_lite_chart")[0].proto.spec)
+        zoom = next(p["select"] for p in chart["params"] if p.get("bind") == "scales")
+        self.assertEqual(zoom["clear"], "dblclick")
+        self.assertEqual(zoom["encodings"], ["x", "y"])
+
+        cursor = next(p["select"] for p in chart["params"] if p["select"].get("nearest"))
+        self.assertEqual(cursor["fields"], ["Iteration"])
+        self.assertEqual(cursor["on"], "pointerover")
+        rule = next(layer for layer in chart["layer"] if layer["mark"]["type"] == "rule")
+        self.assertEqual(rule["transform"][0]["value"], "Iteration best")
+        fields = [item["field"] for item in rule["encoding"]["tooltip"]]
+        self.assertEqual(fields, ["Iteration", *app.session_state.report[1]])
 
     def test_iteration_table_contains_each_run(self):
         distances = distance_matrix(read_cities(b"0,0\n3,0\n0,4"))
